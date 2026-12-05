@@ -46,41 +46,83 @@ http://ledger.{$DOMAIN:tinyserverlab.in} {
 }
 
 # NSE Signal — Streamlit dashboard (websockets are proxied automatically)
-http://nse-dash.{$DOMAIN:tinyserverlab.in} {
+http://nse.{$DOMAIN:tinyserverlab.in} {
 	import common
-	reverse_proxy {$NSE_DASH_UPSTREAM:nse-signal-dashboard:8501}
+	reverse_proxy {$NSE_UPSTREAM:nse-signal-trader:8000}
+}
+
+http://nsedash.{$DOMAIN:tinyserverlab.in} {
+        import common
+        reverse_proxy {$NSE_DASH_UPSTREAM:nse-signal-dashboard:8501}
+}
+
+### Komodo code
+http://komodo.tinyserverlab.in {
+	import common
+	reverse_proxy {$KOMODO_DASH_UPSTREAM:komodo-infra-core-1:9120}
 }
 
 # ===== APPS ROUTER (apps.tinyserverlab.in) =====
 http://{$DOMAIN:apps.tinyserverlab.in} {
 	import common
 
-	handle /inventory* {
+	handle /inventory/* {
 		request_body {
 			max_size 25MB
 		}
-		reverse_proxy {$HOME_INVENTORY:home-inventory:8000}
+		reverse_proxy home-inventory:8000
 	}
 
-	handle /finance* {
+	handle /finance/* {
 		request_body {
 				max_size 25MB
 		}
-		reverse_proxy {$FT_UPSTREAM:finance-app:8000}
+		reverse_proxy finance-app:8000
 	}
 
-	handle /nse* {
+	handle /nse/* {
 		request_body {
 				max_size 25MB
 		}
 		reverse_proxy {$NSE_UPSTREAM:nse-signal-trader:8000}
 	}
 
-	handle /dashboard-nse* {
+	handle /dashboard-nse/* {
 		request_body {
 				max_size 25MB
 		}
 		reverse_proxy {$NSE_DASH_UPSTREAM:nse-signal-dashboard:8501}
+	}
+
+	handle /wealth* {
+		request_body {
+			max_size 25MB
+		}
+		reverse_proxy {$WEALTH_DASH_UPSTREAM:wealth-portfolio:3000}
+	}
+
+	handle /pibench/* {
+		request_body {
+			max_size 25MB
+		}
+		reverse_proxy {$PIBENCH_DASH_UPSTREAM:pibench:3000}
+	}
+
+	handle /keelwatch/* {
+                request_body {
+                        max_size 25MB
+                }
+                reverse_proxy {$KEELWATCH_DASH_UPSTREAM:keelwatch:8080}
+        }
+
+	handle /vault/* {
+		redir /vault /vault/ 308
+		request_body {
+			max_size 25MB
+		}
+		reverse_proxy vaultwarden:80 {
+			header_up X-Real-IP {header.Cf-Connecting-Ip}
+		}
 	}
 
 	# Root path: apps directory
