@@ -62,6 +62,12 @@ http://komodo.tinyserverlab.in {
 	reverse_proxy {$KOMODO_DASH_UPSTREAM:komodo-infra-core-1:9120}
 }
 
+### PilotReach 
+http://pilotreach.tinyserverlab.in {
+        import common
+        reverse_proxy {$PILOTREACH_DASH_UPSTREAM:pilotreach:8110}
+}
+
 # ===== APPS ROUTER (apps.tinyserverlab.in) =====
 http://{$DOMAIN:apps.tinyserverlab.in} {
 	import common
