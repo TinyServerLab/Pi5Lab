@@ -1,0 +1,15 @@
+services:
+  ollama:
+    image: ollama/ollama:latest      # qwen2.5vl needs Ollama >= 0.7
+    container_name: shared-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - shared-ai
+    mem_limit: 5g
+volumes:
+  ollama_data:
+networks:
+  shared-ai:
+    name: shared-ai
