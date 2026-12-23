@@ -225,30 +225,36 @@ Press Ctrl+C to exit the logs.
  
 ---
  
-## Part 7 — DNS Records in Cloudflare Dashboard
+## Part 7 — Point DNS at the Tunnel
  
-Log in to [dash.cloudflare.com](https://dash.cloudflare.com), select your domain.
+Each hostname needs a CNAME record that points at the **tunnel** (`TUNNEL-UUID.cfargotunnel.com`), not at `tinyserverlab.in`. A record that points at your main domain sends visitors to whatever that domain serves, not to your Pi.
  
-### Option A: Wildcard (Recommended)
+### Option A: One Command per App (Recommended)
  
-Go to **DNS** tab. Add one record:
+Run this on the Pi, once for each hostname in `config.yml`. It creates the record for you:
  
-| Type | Name | Target |
-|------|------|--------|
-| CNAME | `*.tinyserverlab.in` | `tinyserverlab.in` |
+```bash
+cloudflared tunnel route dns tinyserverlab expense.tinyserverlab.in
+cloudflared tunnel route dns tinyserverlab meal.tinyserverlab.in
+cloudflared tunnel route dns tinyserverlab pihole.tinyserverlab.in
+```
  
-This single record routes **all subdomains** (expense.tinyserverlab.in, meal.tinyserverlab.in, etc.) through the tunnel.
+The first `tinyserverlab` is the tunnel name from Part 3.
  
-### Option B: Individual Records (Explicit)
+> Already added records that point at `tinyserverlab.in`? The command stops if a record exists. Replace it with:
+> `cloudflared tunnel route dns --overwrite-dns tinyserverlab expense.tinyserverlab.in`
  
-For each app, add:
+### Option B: Add Records in the Dashboard
  
-| Type | Name | Target |
-|------|------|--------|
-| CNAME | `expense.tinyserverlab.in` | `tinyserverlab.in` |
-| CNAME | `meal.tinyserverlab.in` | `tinyserverlab.in` |
-| CNAME | `pihole.tinyserverlab.in` | `tinyserverlab.in` |
-| (etc.) | | |
+Log in to [dash.cloudflare.com](https://dash.cloudflare.com), select your domain and open **DNS → Records**. Add one record per app, using the UUID you saved in Part 3:
+ 
+| Type | Name | Target | Proxy status |
+|------|------|--------|--------------|
+| CNAME | `expense` | `TUNNEL-UUID.cfargotunnel.com` | Proxied (orange cloud) |
+| CNAME | `meal` | `TUNNEL-UUID.cfargotunnel.com` | Proxied (orange cloud) |
+| CNAME | `pihole` | `TUNNEL-UUID.cfargotunnel.com` | Proxied (orange cloud) |
+ 
+The target is the same for every app. `config.yml` decides which app each hostname reaches.
  
 ---
  
@@ -329,12 +335,12 @@ Port `8085` must match on both sides.
  
 ```bash
 # Verify the subdomain resolves
-dig expense.tinyserverlab.in
+dig +short expense.tinyserverlab.in
  
-# Should show CNAME to tinyserverlab.in
+# Should print Cloudflare IP addresses. A proxied record hides its CNAME target.
 ```
  
-If it doesn't, wait another minute or refresh your Cloudflare DNS cache.
+If it prints nothing, the record is missing: repeat Part 7. If it prints addresses but the wrong site loads, open the record in the Cloudflare dashboard and check that its target ends in `.cfargotunnel.com`.
  
 ### "Invalid Certificate" Warning
  
