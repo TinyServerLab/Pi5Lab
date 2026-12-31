@@ -59,6 +59,9 @@ http://nsedash.{$DOMAIN:tinyserverlab.in} {
 ### Komodo code
 http://komodo.tinyserverlab.in {
 	import common
+	# The agent talks to Core inside Docker, never through the tunnel
+	@agent path /ws/periphery
+	respond @agent 403
 	reverse_proxy {$KOMODO_DASH_UPSTREAM:komodo-infra-core-1:9120}
 }
 

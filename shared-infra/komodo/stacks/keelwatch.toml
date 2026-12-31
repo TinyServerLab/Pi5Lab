@@ -1,0 +1,22 @@
+# Keelwatch as a Komodo Stack. Add it with a Resource Sync, or copy the
+# values into Stacks > New Stack.
+[[stack]]
+name = "keelwatch"
+description = "Docker security dashboard, first app deployed through Komodo"
+
+[stack.config]
+server = "pi5"
+project_name = "keelwatch"          # same project as a manual install, so its data is kept
+repo = "TinyServerLab/Pi5Lab"
+branch = "main"
+run_directory = "apps/keelwatch"
+file_paths = ["docker-compose.yml"]
+run_build = true                    # builds the small socket-proxy image
+poll_for_updates = true             # shows when a newer image exists
+auto_update = false                 # you press Deploy
+environment = """
+KEELWATCH_TAG = 0.1.11
+KEELWATCH_BASE_PATH = /keelwatch
+KEELWATCH_SCAN_INTERVAL = 30m
+KEELWATCH_NOTIFY_MIN_SEVERITY = high
+"""
