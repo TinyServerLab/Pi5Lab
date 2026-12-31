@@ -70,6 +70,10 @@ Point every app hostname at Caddy in `~/.cloudflared/config.yml`:
 Then `cloudflared tunnel route dns tinyserverlab <hostname>` for each, and
 `sudo systemctl restart cloudflared`.
 
+## 4. Deploy from a browser (optional)
+
+[`komodo/`](komodo/README.md) adds a web page to deploy, update and roll back these apps.
+
 ## Init script behaviour
 
 `postgres/init/01-init-databases.sh` runs automatically **only on the first

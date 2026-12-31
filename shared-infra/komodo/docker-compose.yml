@@ -1,0 +1,94 @@
+# Komodo: deploy and manage the Pi's Docker apps from a browser.
+#
+#   ./setup.sh             # once: checks the Pi, writes core.env + periphery.env
+#   docker compose --env-file core.env --env-file periphery.env up -d
+#
+# Based on the official mongo.compose.yaml for v2.4.0. Changed for this Pi:
+#   - every image pinned (see "Why MongoDB 7.0" in the README)
+#   - nothing published on the LAN; Caddy reaches Core over shared-web
+#   - the database sits on an internal network that only Core can reach
+#
+# The project name matches the shared Caddyfile, which proxies
+# komodo.tinyserverlab.in to `komodo-infra-core-1:9120`.
+name: komodo-infra
+
+services:
+  mongo:
+    image: mongo:${COMPOSE_MONGO_IMAGE_TAG:-7.0.50}
+    command: --quiet --wiredTigerCacheSizeGB 0.25
+    restart: unless-stopped
+    labels:
+      komodo.skip: ""        # "Stop all containers" in Komodo leaves this one alone
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${KOMODO_DATABASE_USERNAME:?run ./setup.sh first}
+      MONGO_INITDB_ROOT_PASSWORD: ${KOMODO_DATABASE_PASSWORD:?run ./setup.sh first}
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+    networks: [database]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    logging: &logging
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  core:
+    image: ghcr.io/moghtech/komodo-core:${COMPOSE_KOMODO_IMAGE_TAG:-2.4.0}
+    init: true
+    restart: unless-stopped
+    labels:
+      komodo.skip: ""
+    depends_on:
+      mongo:
+        condition: service_healthy
+    env_file: ./core.env
+    environment:
+      KOMODO_DATABASE_ADDRESS: mongo:27017
+    # Pi only: a way in over SSH if the tunnel is down. Never 0.0.0.0.
+    ports:
+      - "127.0.0.1:9120:9120"
+    volumes:
+      - keys:/config/keys
+      - ${COMPOSE_KOMODO_BACKUPS_PATH:-/var/backups/komodo}:/backups
+    networks: [database, agent, shared-web]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging: *logging
+
+  # Periphery is the agent that runs docker. The socket makes it equal to root
+  # on this Pi, so it publishes no port: it only dials out to Core.
+  periphery:
+    image: ghcr.io/moghtech/komodo-periphery:${COMPOSE_PERIPHERY_IMAGE_TAG:-2.4.0}
+    init: true
+    restart: unless-stopped
+    labels:
+      komodo.skip: ""
+    depends_on: [core]
+    env_file: ./periphery.env
+    volumes:
+      - keys:/config/keys
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /proc:/proc
+      # Must be the same path inside and outside the container
+      - ${PERIPHERY_ROOT_DIRECTORY:-/etc/komodo}:${PERIPHERY_ROOT_DIRECTORY:-/etc/komodo}
+    networks: [agent]
+    mem_limit: 512m
+    logging: *logging
+
+volumes:
+  mongo-data:
+  mongo-config:
+  keys:
+
+networks:
+  database:
+    internal: true
+  agent:
+  shared-web:
+    external: true

@@ -1,0 +1,78 @@
+# Keelwatch, deployed by Komodo from the published GHCR image.
+# The version comes from KEELWATCH_TAG, so an update or a rollback is one edit.
+# Komodo writes its Environment box to .env beside this file.
+# App source: https://github.com/TinyServerLab/Keelwatch
+name: keelwatch
+
+services:
+  socket-proxy:
+    build:
+      dockerfile_inline: |
+        FROM tecnativa/docker-socket-proxy:v0.5.0
+        RUN apk upgrade --no-cache
+    image: keelwatch-socket-proxy:local
+    container_name: keelwatch-socket-proxy
+    restart: unless-stopped
+    environment:
+      POST: 0              # read-only API
+      CONTAINERS: 1
+      IMAGES: 1
+      INFO: 1
+      NETWORKS: 1
+      EVENTS: 1
+      SYSTEM: 1
+      VERSION: 1
+      EXEC: 0
+      VOLUMES: 0
+      SECRETS: 0
+      SERVICES: 0
+      AUTH: 0
+      DISABLE_IPV6: 1      # listen on IPv4 only, so it also starts on a Pi without IPv6
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [socket]
+    read_only: true
+    tmpfs: [/run, /tmp]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    pids_limit: 50
+    logging: { driver: json-file, options: { max-size: "5m", max-file: "2" } }
+
+  keelwatch:
+    image: ghcr.io/tinyserverlab/keelwatch:${KEELWATCH_TAG:?set KEELWATCH_TAG, for example 0.1.11}
+    container_name: keelwatch
+    restart: unless-stopped
+    depends_on: [socket-proxy]
+    env_file: .env
+    environment:
+      DOCKER_HOST: tcp://socket-proxy:2375
+      KEELWATCH_PASSWORD_FILE: /run/secrets/keelwatch_password
+      KEELWATCH_COMPOSE_DIRS: /compose
+    secrets: [keelwatch_password]
+    ports:
+      - "127.0.0.1:8900:8080"
+    volumes:
+      - keelwatch-data:/data
+      - ${STACKS_DIR:-/etc/komodo/stacks}:/compose:ro
+    networks: [socket, egress, shared-web]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 200
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+networks:
+  socket:
+    internal: true
+  egress: {}
+  shared-web:
+    external: true
+
+volumes:
+  keelwatch-data:
+
+secrets:
+  keelwatch_password:
+    file: /etc/komodo/secrets/keelwatch_password.txt
